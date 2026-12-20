@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Karteikarten – German flashcards</title>
+<meta name="claude:search" content="German vocabulary flashcard app in the style of Duolingo cards. Paste a word and grammar summary from a chat, then flip cards and mark them Again or Got it; cards move through five spaced-repetition boxes. Saves progress in the browser. Speak mode listens to you say the German answer, checks it with speech recognition and moves on by itself. Also known as a Leitner box deck or Anki-style trainer.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
+<style>
+:root{
+  --bg:#eef3f7;--surface:#ffffff;--ink:#16253b;--muted:#5d6f86;--line:#d3dde8;
+  --brand:#2b6fe0;--brand-ink:#ffffff;--good:#2a9d5c;--bad:#d4503f;--soft:#e2ebf7;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#101a29;--surface:#18263a;--ink:#e8eef7;--muted:#9bb0c9;--line:#2b3d55;--brand:#6aa2ff;--brand-ink:#0d1a2c;--good:#4cc183;--bad:#ff7c6b;--soft:#213550;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#101a29;--surface:#18263a;--ink:#e8eef7;--muted:#9bb0c9;--line:#2b3d55;--brand:#6aa2ff;--brand-ink:#0d1a2c;--good:#4cc183;--bad:#ff7c6b;--soft:#213550;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:500;line-height:1.5;min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.5rem;font-weight:800;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 18px}
+nav{display:flex;gap:6px;background:var(--soft);padding:5px;border-radius:14px;margin-bottom:20px}
+nav button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;padding:10px 8px;border-radius:10px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(20,40,70,.15)}
+button:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border:2px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-weight:700;padding:6px 14px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--brand);background:var(--soft)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:6px}
+.bar i{display:block;height:100%;background:var(--good);border-radius:99px;transition:width .25s}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:.9rem;margin-bottom:16px}
+.scene{margin-bottom:18px}
+.card{width:100%;cursor:pointer;text-align:center;display:block;user-select:none;-webkit-tap-highlight-color:transparent}
+.face{min-height:280px;background:var(--surface);border:2px solid var(--line);border-bottom-width:6px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px 20px}
+.card .back{display:none}
+.card.flip .front{display:none}
+.card.flip .back{display:flex}
+.card.flip .face{animation:pop .25s}
+@keyframes pop{from{transform:scaleX(.92);opacity:.6}to{transform:none;opacity:1}}
+.kind{font-size:.85rem;color:var(--muted);font-weight:700}
+.big{font-size:2rem;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.ex{color:var(--muted);font-size:1.05rem;max-width:34ch}
+.hint{color:var(--muted);font-size:.9rem}
+.actions{display:flex;gap:12px}
+.btn{flex:1;border:0;border-bottom:5px solid rgba(0,0,0,.22);border-radius:16px;font:inherit;font-weight:800;font-size:1.05rem;padding:14px 12px;cursor:pointer;color:#fff}
+.btn:active{transform:translateY(3px);border-bottom-width:2px}
+.btn.go{background:var(--brand);color:var(--brand-ink)}
+.btn.ok{background:var(--good);color:#06210f}
+.btn.no{background:var(--bad);color:#2a0905}
+.btn.ghost{background:var(--surface);color:var(--ink);border:2px solid var(--line);border-bottom-width:5px}
+.panel{background:var(--surface);border:2px solid var(--line);border-radius:20px;padding:22px;text-align:center}
+.panel h2{margin:0 0 6px;font-size:1.25rem}
+.panel p{color:var(--muted);margin:0 0 16px}
+textarea{width:100%;min-height:190px;border:2px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;padding:12px;resize:vertical}
+.msg{min-height:1.5em;margin:10px 0;font-weight:700;color:var(--good)}
+details{margin-top:18px;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:12px 14px}
+summary{font-weight:800;cursor:pointer}
+details textarea{min-height:230px;margin-top:10px;font-size:.92rem}
+.row{display:flex;align-items:center;gap:10px;background:var(--surface);border:2px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.row .t{flex:1;min-width:0}
+.row b{display:block;overflow-wrap:anywhere}
+.row span{color:var(--muted);font-size:.92rem;overflow-wrap:anywhere}
+.dots{display:flex;gap:3px}
+.dots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.dots i.on{background:var(--good)}
+.x{border:0;background:transparent;color:var(--muted);font-size:1.3rem;cursor:pointer;padding:4px 8px;border-radius:8px}
+.x:hover{color:var(--bad)}
+.danger{margin-top:14px;text-align:center}
+.danger button{border:0;background:none;color:var(--bad);font:inherit;font-weight:700;cursor:pointer;text-decoration:underline}
+.face.good{border-color:var(--good)}
+.face.bad{border-color:var(--bad)}
+.big.sm{font-size:1.45rem}
+.status{min-height:96px;text-align:center;margin-bottom:12px}
+.listen{font-weight:800;color:var(--brand)}
+.heard{color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.heard b{color:var(--ink)}
+.verdict{font-size:1.3rem;font-weight:800}
+.verdict.ok{color:var(--good)}
+.verdict.no{color:var(--bad)}
+.note{color:var(--bad);font-weight:700}
+.chip[disabled]{opacity:.5;cursor:not-allowed}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){.face{animation:none!important}.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Karteikarten</h1>
+  <p class="sub" id="stats">Your German deck</p>
+  <nav role="tablist" aria-label="Sections">
+    <button role="tab" id="t-study" aria-selected="true" data-tab="study">Practice</button>
+    <button role="tab" id="t-add" aria-selected="false" data-tab="add">Add</button>
+    <button role="tab" id="t-list" aria-selected="false" data-tab="list">Cards</button>
+  </nav>
+
+  <section id="study"></section>
+
+  <section id="add" hidden>
+    <textarea id="paste" aria-label="Summary from Gemini" placeholder="Paste the summary here, for example:&#10;WORDS&#10;die Gemeinde | the municipality | Die Gemeinde baut eine Schule.&#10;GRAMMAR&#10;Dativ after mit | mit always takes the dative | Ich fahre mit dem Zug."></textarea>
+    <div class="msg" id="addmsg" role="status"></div>
+    <button class="btn go" id="addbtn" style="width:100%">Add to deck</button>
+    <details>
+      <summary>Prompt to give Gemini after each session</summary>
+      <textarea id="prompt" readonly aria-label="Prompt for Gemini">Please summarize our conversation in exactly this format, with nothing else before or after it.
+
+WORDS
+German word (nouns with der/die/das and plural) | English meaning | short German example sentence
+
+GRAMMAR
+Concept name | one-line rule in English | example sentence with my mistake corrected
+
+Only include words I asked about or didn’t understand, and grammar mistakes I actually made. One item per line.</textarea>
+    </details>
+  </section>
+
+  <section id="list" hidden></section>
+</div>
+
+<script>
+(function(){
+  var KEY="de-karteikarten-v1";
+  var cards=[];
+  try{cards=JSON.parse(localStorage.getItem(KEY)||"[]")||[]}catch(e){cards=[]}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}}
+
+  var filter="all",dir="de-en",queue=[],cur=null,flipped=false,done=0,total=0,confirmDel=false,started=false;
+  var speak=false,phase="idle",heard="",note="",rec=null,tm=null,autoOK=false;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var $=function(id){return document.getElementById(id)};
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+  function pool(){return cards.filter(function(c){return (filter==="all"||c.kind===filter)&&(!speak||c.kind==="word"||!!c.ex)})}
+
+  function parse(text){
+    var kind="word",out=[];
+    text.split(/\r?\n/).forEach(function(line){
+      var l=line.trim().replace(/^[-*•]\s*/,"").replace(/\*\*/g,"");
+      if(!l||/^[-\s|:]+$/.test(l))return;
+      var h=l.replace(/[:#]/g,"").trim().toUpperCase();
+      if(h==="WORDS"||h==="VOCABULARY"){kind="word";return}
+      if(h==="GRAMMAR"){kind="grammar";return}
+      l=l.replace(/^\||\|$/g,"");
+      var p=l.split("|").map(function(s){return s.trim()});
+      if(p.length<2||!p[0]||!p[1])return;
+      out.push({kind:kind,de:p[0],en:p[1],ex:p[2]||""});
+    });
+    return out;
+  }
+
+  function startSession(){
+    var p=pool().slice().sort(function(a,b){return a.box-b.box||Math.random()-.5});
+    queue=p.slice(0,10);total=queue.length;done=0;started=true;next();
+  }
+  function next(){stopListen();cur=queue.shift()||null;flipped=false;heard="";note="";renderStudy();if(speak&&cur&&autoOK)startListen()}
+
+  function renderStats(){
+    var m=cards.filter(function(c){return c.box===5}).length;
+    $("stats").textContent=cards.length?cards.length+" cards · "+m+" mastered":"Your German deck";
+  }
+
+  function renderStudy(){
+    renderStats();
+    var s=$("study"),p=pool();
+    var chips='<div class="chips" role="group" aria-label="Deck">'+
+      [["all","All"],["word","Words"],["grammar","Grammar"]].map(function(f){return '<button class="chip" data-f="'+f[0]+'" aria-pressed="'+(filter===f[0])+'">'+f[1]+'</button>'}).join("")+
+      '<button class="chip" data-dir="1" aria-pressed="'+(dir==="en-de")+'">English → German</button>'+
+      '<button class="chip" data-speak="1" aria-pressed="'+speak+'"'+(SR?'':' disabled')+'>'+(SR?'Speak mode':'Speak mode (not supported in this browser)')+'</button></div>';
+    if(!cards.length){
+      s.innerHTML='<div class="panel"><h2>No cards yet</h2><p>Paste a summary from your German chat and your first cards appear here.</p><button class="btn go" id="goadd" style="width:100%">Add cards</button></div>';
+      $("goadd").onclick=function(){tab("add")};return;
+    }
+    if(!p.length){s.innerHTML=chips+'<div class="panel"><h2>Nothing in this deck</h2><p>Switch the filter above or add more cards.</p></div>';bind(s);return}
+    if(!started){startSession();return}
+    if(!cur){
+      s.innerHTML=chips+'<div class="panel"><h2>Session finished</h2><p>You went through '+total+' card'+(total===1?"":"s")+'. Cards you missed come back first next time.</p><button class="btn go" id="again" style="width:100%">Practice again</button></div>';
+      bind(s);$("again").onclick=startSession;return;
+    }
+    if(speak){renderSpeak(s,chips);return}
+    var rev=(dir==="en-de"&&cur.kind==="word");
+    var front=rev?cur.en:cur.de;
+    var back=rev?cur.de:cur.en;
+    var kindLabel=cur.kind==="grammar"?"Grammar":"Word";
+    var pct=total?Math.round(done/total*100):0;
+    s.innerHTML=chips+
+      '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
+      '<div class="meta"><span>'+done+' of '+total+'</span><span>Box '+cur.box+' of 5</span></div>'+
+      '<div class="scene"><div class="card'+(flipped?" flip":"")+'" id="card" role="button" tabindex="0" aria-label="Flip card">'+
+        '<div class="face front"><div class="kind">'+kindLabel+'</div><div class="big">'+esc(front)+'</div><div class="hint">Tap to see the answer</div></div>'+
+        '<div class="face back"><div class="kind">'+kindLabel+'</div><div class="big">'+esc(back)+'</div>'+(cur.ex?'<div class="ex">'+esc(cur.ex)+'</div>':'')+'</div>'+
+      '</div></div>'+
+      (flipped?'<div class="actions"><button class="btn no" id="no">Again</button><button class="btn ok" id="ok">Got it</button></div>':'<div class="actions"><button class="btn go" id="show">Show answer</button></div>');
+    bind(s);
+    $("card").onclick=flip;
+    if($("show"))$("show").onclick=flip;
+    if($("ok"))$("ok").onclick=function(){grade(true)};
+    if($("no"))$("no").onclick=function(){grade(false)};
+  }
+  function flip(){if(!cur)return;flipped=!flipped;var c=$("card");if(c)c.classList.toggle("flip",flipped);
+    var a=document.querySelector("#study .actions");
+    if(a&&flipped){a.innerHTML='<button class="btn no" id="no">Again</button><button class="btn ok" id="ok">Got it</button>';$("ok").onclick=function(){grade(true)};$("no").onclick=function(){grade(false)}}
+    else if(a){a.innerHTML='<button class="btn go" id="show">Show answer</button>';$("show").onclick=flip}}
+  function grade(good){
+    if(!cur)return;
+    if(good){cur.box=Math.min(5,cur.box+1);done++}
+    else{cur.box=1;queue.push(cur)}
+    save();next();
+  }
+  function bind(s){
+    s.querySelectorAll("[data-f]").forEach(function(b){b.onclick=function(){filter=b.getAttribute("data-f");started=false;renderStudy()}});
+    var d=s.querySelector("[data-dir]");if(d)d.onclick=function(){dir=dir==="de-en"?"en-de":"de-en";renderStudy()};
+    var sp=s.querySelector("[data-speak]");if(sp)sp.onclick=function(){speak=!speak;stopListen();started=false;renderStudy()};
+  }
+
+  function answers(c){
+    var raw=c.kind==="grammar"?(c.ex||""):c.de;
+    if(!raw)return [];
+    if(c.kind==="grammar")return [raw];
+    return raw.replace(/\(.*?\)/g,"").split(/[\/;]/).map(function(a){return a.split(",")[0].trim()}).filter(Boolean);
+  }
+  function norm(t){return t.toLowerCase().replace(/ß/g,"ss").replace(/[^\p{L}\p{N} ]+/gu," ").replace(/\s+/g," ").trim()}
+  function lev(a,b){
+    var p=[],i,j;
+    for(j=0;j<=b.length;j++)p[j]=j;
+    for(i=1;i<=a.length;i++){
+      var prev=p[0];p[0]=i;
+      for(j=1;j<=b.length;j++){
+        var t=p[j];
+        p[j]=Math.min(p[j]+1,p[j-1]+1,prev+(a[i-1]===b[j-1]?0:1));
+        prev=t;
+      }
+    }
+    return p[b.length];
+  }
+  function judge(alts,c){
+    var ans=answers(c);
+    for(var i=0;i<alts.length;i++){
+      var h=norm(alts[i]);
+      for(var k=0;k<ans.length;k++){
+        var a=norm(ans[k]),n=a.length;
+        var allow=n<=7?0:n<=14?1:Math.floor(n*0.12);
+        if(lev(h,a)<=allow)return true;
+      }
+    }
+    return false;
+  }
+  function stopListen(){
+    clearTimeout(tm);
+    if(rec){var r=rec;rec=null;try{r.abort()}catch(e){}}
+    phase="idle";
+  }
+  function startListen(){
+    if(!SR||!cur||phase==="listening")return;
+    clearTimeout(tm);
+    heard="";note="";phase="listening";
+    var me;
+    try{
+      me=new SR();rec=me;
+      me.lang="de-DE";me.interimResults=true;me.maxAlternatives=5;me.continuous=false;
+      me.onstart=function(){autoOK=true};
+      me.onresult=function(e){
+        if(rec!==me)return;
+        var r=e.results[e.results.length-1];
+        heard=r[0].transcript;
+        var el=$("heard");if(el)el.textContent=heard;
+        if(r.isFinal){
+          var alts=[];for(var i=0;i<r.length;i++)alts.push(r[i].transcript);
+          rec=null;
+          verdict(judge(alts,cur));
+        }
+      };
+      me.onerror=function(e){
+        if(rec!==me)return;
+        rec=null;phase="idle";
+        var blocked="Microphone access is blocked. Allow it for this page, or open the app outside Claude.";
+        var m={"no-speech":"I didn’t hear anything. Tap Speak and try again.","not-allowed":blocked,"service-not-allowed":blocked,"audio-capture":"No microphone found."};
+        note=m[e.error]||"Speech recognition failed ("+e.error+"). Try again.";
+        if(e.error==="not-allowed"||e.error==="service-not-allowed")autoOK=false;
+        paintSpeak();
+      };
+      me.onend=function(){
+        if(rec!==me)return;
+        rec=null;phase="idle";note="I didn’t catch that. Tap Speak and try again.";paintSpeak();
+      };
+      paintSpeak();
+      me.start();
+    }catch(err){rec=null;phase="idle";note="Couldn’t start the microphone.";paintSpeak()}
+  }
+  function verdict(ok){
+    phase=ok?"right":"wrong";
+    paintSpeak();
+    clearTimeout(tm);
+    tm=setTimeout(function(){advance(ok)},ok?1100:4000);
+  }
+  function advance(ok){clearTimeout(tm);phase="idle";grade(ok)}
+  function renderSpeak(s,chips){
+    var pct=total?Math.round(done/total*100):0;
+    s.innerHTML=chips+'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="meta"><span>'+done+' of '+total+'</span><span>Box '+cur.box+' of 5</span></div><div class="scene" id="spkcard"></div><div class="status" id="status" aria-live="polite"></div><div class="actions" id="spk"></div>';
+    bind(s);paintSpeak();
+  }
+  function paintSpeak(){
+    var c=cur;if(!c||!$("spkcard"))return;
+    var g=c.kind==="grammar";
+    var face=g?'<div class="kind">Grammar · read aloud</div><div class="ex">'+esc(c.de+": "+c.en)+'</div><div class="big sm">'+esc(c.ex)+'</div>'
+      :'<div class="kind">Word · say it in German</div><div class="big">'+esc(c.en)+'</div>';
+    $("spkcard").innerHTML='<div class="face'+(phase==="right"?" good":phase==="wrong"?" bad":"")+'">'+face+'</div>';
+    var st;
+    if(phase==="listening")st='<div class="listen">Listening…</div><div class="heard" id="heard">'+esc(heard)+'</div>';
+    else if(phase==="right")st='<div class="verdict ok">Richtig!</div><div class="heard">'+esc(heard)+'</div>';
+    else if(phase==="wrong")st='<div class="verdict no">Not quite</div>'+(heard?'<div class="heard">You said: '+esc(heard)+'</div>':'')+(g?'':'<div class="heard">Correct: <b>'+esc(c.de)+'</b></div>');
+    else st=note?'<div class="note">'+esc(note)+'</div>':'<div class="heard">Tap Speak, then say it out loud.</div>';
+    $("status").innerHTML=st;
+    var a="";
+    if(phase==="idle"||phase==="listening")a='<button class="btn go" id="mic">'+(phase==="listening"?"Stop":"Speak")+'</button><button class="btn ghost" id="skip">Show answer</button>';
+    else if(phase==="wrong")a='<button class="btn go" id="retry">Try again</button><button class="btn ghost" id="nxt">Next</button>';
+    $("spk").innerHTML=a;
+    var m=$("mic");if(m)m.onclick=function(){if(phase==="listening"){if(rec){try{rec.stop()}catch(e){}}}else startListen()};
+    var k=$("skip");if(k)k.onclick=function(){stopListen();heard="";verdict(false)};
+    var r=$("retry");if(r)r.onclick=function(){clearTimeout(tm);phase="idle";startListen()};
+    var n=$("nxt");if(n)n.onclick=function(){advance(false)};
+  }
+
+  function renderList(){
+    renderStats();
+    var s=$("list");
+    if(!cards.length){s.innerHTML='<div class="panel"><h2>Your deck is empty</h2><p>Cards you add will be listed here.</p></div>';return}
+    s.innerHTML=cards.slice().reverse().map(function(c){
+      var d="";for(var i=1;i<=5;i++)d+='<i class="'+(i<=c.box?"on":"")+'"></i>';
+      return '<div class="row"><div class="t"><b>'+esc(c.de)+'</b><span>'+esc(c.en)+(c.kind==="grammar"?" · grammar":"")+'</span></div><div class="dots" title="Box '+c.box+' of 5">'+d+'</div><button class="x" data-del="'+c.id+'" aria-label="Delete '+esc(c.de)+'">×</button></div>';
+    }).join("")+'<div class="danger"><button id="wipe">'+(confirmDel?"Yes, delete all cards":"Delete all cards")+'</button></div>';
+    s.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){var id=b.getAttribute("data-del");cards=cards.filter(function(c){return c.id!==id});save();started=false;renderList()}});
+    $("wipe").onclick=function(){
+      if(!confirmDel){confirmDel=true;renderList();return}
+      cards=[];confirmDel=false;started=false;save();renderList();
+    };
+  }
+
+  $("addbtn").onclick=function(){
+    var items=parse($("paste").value),added=0,skipped=0;
+    items.forEach(function(it){
+      var dup=cards.some(function(c){return c.kind===it.kind&&c.de.toLowerCase()===it.de.toLowerCase()});
+      if(dup){skipped++;return}
+      cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind:it.kind,de:it.de,en:it.en,ex:it.ex,box:1});
+      added++;
+    });
+    save();
+    var m=$("addmsg");
+    if(!items.length){m.style.color="var(--bad)";m.textContent="No cards found. Use one item per line, with parts separated by |."}
+    else{m.style.color="var(--good)";m.textContent="Added "+added+" new card"+(added===1?"":"s")+(skipped?", skipped "+skipped+" already in your deck":"")+"."; $("paste").value="";started=false}
+    renderStats();
+  };
+
+  function tab(n){stopListen();
+    ["study","add","list"].forEach(function(t){
+      $(t).hidden=(t!==n);
+      $("t-"+t).setAttribute("aria-selected",String(t===n));
+    });
+    confirmDel=false;
+    if(n==="study")renderStudy();
+    if(n==="list")renderList();
+  }
+  document.querySelectorAll("nav button").forEach(function(b){b.onclick=function(){tab(b.getAttribute("data-tab"))}});
+  document.addEventListener("keydown",function(e){
+    if($("study").hidden||e.target.tagName==="TEXTAREA"||!cur||speak)return;
+    if(e.key===" "||e.key==="Enter"){if(e.target.tagName==="BUTTON")return;e.preventDefault();flip()}
+    else if(flipped&&e.key==="1")grade(false);
+    else if(flipped&&e.key==="2")grade(true);
+  });
+  renderStudy();
+})();
+</script>
+</body>
+</html>
