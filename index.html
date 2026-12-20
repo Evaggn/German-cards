@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <title>Karteikarten – German flashcards</title>
 <meta name="claude:search" content="German vocabulary flashcard app in the style of Duolingo cards. Paste a word and grammar summary from a chat, then flip cards and mark them Again or Got it; cards move through five spaced-repetition boxes. Saves progress in the browser. Speak mode listens to you say the German answer, checks it with speech recognition and moves on by itself. Also known as a Leitner box deck or Anki-style trainer.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2b6fe0">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
 <style>
@@ -83,8 +86,16 @@ details textarea{min-height:230px;margin-top:10px;font-size:.92rem}
 .verdict.no{color:var(--bad)}
 .note{color:var(--bad);font-weight:700}
 .chip[disabled]{opacity:.5;cursor:not-allowed}
+.micwrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.micwrap .btn{width:100%;max-width:320px;flex:none}
+.micbtn{width:84px;height:84px;border-radius:50%;border:0;border-bottom:5px solid rgba(0,0,0,.22);background:var(--brand);color:var(--brand-ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.micbtn:active{transform:translateY(3px);border-bottom-width:2px}
+.micbtn.on{background:var(--bad);color:#2a0905;animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(212,80,63,.5)}100%{box-shadow:0 0 0 22px rgba(212,80,63,0)}}
+.micl{font-weight:800;color:var(--muted)}
+.scene.tap{cursor:pointer}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){.face{animation:none!important}.bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){.face,.micbtn{animation:none!important}.bar i{transition:none}}
 </style>
 </head>
 <body>
@@ -297,7 +308,7 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
   function advance(ok){clearTimeout(tm);phase="idle";grade(ok)}
   function renderSpeak(s,chips){
     var pct=total?Math.round(done/total*100):0;
-    s.innerHTML=chips+'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="meta"><span>'+done+' of '+total+'</span><span>Box '+cur.box+' of 5</span></div><div class="scene" id="spkcard"></div><div class="status" id="status" aria-live="polite"></div><div class="actions" id="spk"></div>';
+    s.innerHTML=chips+'<div class="bar"><i style="width:'+pct+'%"></i></div><div class="meta"><span>'+done+' of '+total+'</span><span>Box '+cur.box+' of 5</span></div><div class="scene tap" id="spkcard"></div><div class="status" id="status" aria-live="polite"></div><div class="micwrap" id="spk"></div>';
     bind(s);paintSpeak();
   }
   function paintSpeak(){
@@ -306,14 +317,15 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
     var face=g?'<div class="kind">Grammar · read aloud</div><div class="ex">'+esc(c.de+": "+c.en)+'</div><div class="big sm">'+esc(c.ex)+'</div>'
       :'<div class="kind">Word · say it in German</div><div class="big">'+esc(c.en)+'</div>';
     $("spkcard").innerHTML='<div class="face'+(phase==="right"?" good":phase==="wrong"?" bad":"")+'">'+face+'</div>';
+    $("spkcard").onclick=function(){if(phase==="idle")startListen()};
     var st;
     if(phase==="listening")st='<div class="listen">Listening…</div><div class="heard" id="heard">'+esc(heard)+'</div>';
     else if(phase==="right")st='<div class="verdict ok">Richtig!</div><div class="heard">'+esc(heard)+'</div>';
     else if(phase==="wrong")st='<div class="verdict no">Not quite</div>'+(heard?'<div class="heard">You said: '+esc(heard)+'</div>':'')+(g?'':'<div class="heard">Correct: <b>'+esc(c.de)+'</b></div>');
-    else st=note?'<div class="note">'+esc(note)+'</div>':'<div class="heard">Tap Speak, then say it out loud.</div>';
+    else st=note?'<div class="note">'+esc(note)+'</div>':'<div class="heard">Press the microphone and say it in German.</div>';
     $("status").innerHTML=st;
     var a="";
-    if(phase==="idle"||phase==="listening")a='<button class="btn go" id="mic">'+(phase==="listening"?"Stop":"Speak")+'</button><button class="btn ghost" id="skip">Show answer</button>';
+    if(phase==="idle"||phase==="listening")a='<button class="micbtn'+(phase==="listening"?" on":"")+'" id="mic" aria-label="'+(phase==="listening"?"Stop listening":"Start speaking")+'"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><div class="micl">'+(phase==="listening"?"Tap to stop":"Tap to speak")+'</div><button class="btn ghost" id="skip">Show answer</button>';
     else if(phase==="wrong")a='<button class="btn go" id="retry">Try again</button><button class="btn ghost" id="nxt">Next</button>';
     $("spk").innerHTML=a;
     var m=$("mic");if(m)m.onclick=function(){if(phase==="listening"){if(rec){try{rec.stop()}catch(e){}}}else startListen()};
@@ -370,6 +382,9 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
   });
   renderStudy();
 })();
+</script>
+<script>
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 </script>
 </body>
 </html>
