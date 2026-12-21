@@ -87,6 +87,7 @@ details textarea{min-height:230px;margin-top:10px;font-size:.92rem}
 .note{color:var(--bad);font-weight:700}
 .chip[disabled]{opacity:.5;cursor:not-allowed}
 .left{text-align:left}
+.swap{border:2px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.8rem;font-weight:700;border-radius:10px;padding:4px 8px;cursor:pointer;white-space:nowrap}
 .panel h3{margin:16px 0 8px;font-size:1rem}
 .panel .hint{margin:8px 0}
 .choices{display:grid;gap:10px;margin:12px 0 4px}
@@ -148,7 +149,7 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
   function save(){try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}}
 
   var filter="all",dir="de-en",queue=[],cur=null,flipped=false,done=0,total=0,confirmDel=false,started=false;
-  var limit=0,lf="all",speak=false,phase="idle",heard="",note="",rec=null,tm=null,autoOK=false;
+  var limit=0,lf="all",confirmMove=false,speak=false,phase="idle",heard="",note="",rec=null,tm=null,autoOK=false;
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var $=function(id){return document.getElementById(id)};
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -159,12 +160,15 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
     text.split(/\r?\n/).forEach(function(line){
       var l=line.trim().replace(/^[-*•]\s*/,"").replace(/\*\*/g,"");
       if(!l||/^[-\s|:]+$/.test(l))return;
-      var h=l.replace(/[:#]/g,"").trim().toUpperCase();
-      if(h==="WORDS"||h==="VOCABULARY"){kind="word";return}
-      if(h==="GRAMMAR"){kind="grammar";return}
+      if(l.indexOf("|")<0&&l.length<50){
+        var h=l.replace(/[^A-Za-zÄÖÜäöü ]/g,"").trim().toUpperCase();
+        if(/GRAMM/.test(h)){kind="grammar";return}
+        if(/^(NEW )?(WORDS?|VOCAB|VOKABEL|WORTSCHATZ|W.RTER)/.test(h)){kind="word";return}
+      }
       l=l.replace(/^\||\|$/g,"");
       var p=l.split("|").map(function(s){return s.trim()});
       if(p.length<2||!p[0]||!p[1])return;
+      if(/^(german|deutsch|word|wort|concept|grammar)( word| concept| name)?$/i.test(p[0])&&/^(english|meaning|rule|explanation|translation)/i.test(p[1]))return;
       out.push({kind:kind,de:p[0],en:p[1],ex:p[2]||""});
     });
     return out;
@@ -370,11 +374,13 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
     if(!cards.length){s.innerHTML='<div class="panel"><h2>Your deck is empty</h2><p>Cards you add will be listed here.</p></div>';return}
     var shown=cards.filter(function(c){return lf==="all"||c.kind===lf});
     var lchips='<div class="chips">'+[["all","All"],["word","Words"],["grammar","Grammar"]].map(function(f){return '<button class="chip" data-lf="'+f[0]+'" aria-pressed="'+(lf===f[0])+'">'+f[1]+'</button>'}).join("")+'</div>';
-    s.innerHTML=lchips+(shown.length?"":'<div class="panel"><p>Nothing here yet.</p></div>')+shown.slice().reverse().map(function(c){
+    s.innerHTML=lchips+(lf!=="all"&&shown.length?'<div class="chips"><button class="chip" id="bulk">'+(confirmMove?"Tap again to move all "+shown.length:"Move all "+shown.length+" to "+(lf==="word"?"Grammar":"Words"))+'</button></div>':"")+(shown.length?"":'<div class="panel"><p>Nothing here yet.</p></div>')+shown.slice().reverse().map(function(c){
       var d="";for(var i=1;i<=5;i++)d+='<i class="'+(i<=c.box?"on":"")+'"></i>';
-      return '<div class="row"><div class="t"><b>'+esc(c.de)+'</b><span>'+esc(c.en)+(c.kind==="grammar"?" · grammar":"")+'</span></div><div class="dots" title="Box '+c.box+' of 5">'+d+'</div><button class="x" data-del="'+c.id+'" aria-label="Delete '+esc(c.de)+'">×</button></div>';
+      return '<div class="row"><div class="t"><b>'+esc(c.de)+'</b><span>'+esc(c.en)+(c.kind==="grammar"?" · grammar":" · word")+'</span></div><div class="dots" title="Box '+c.box+' of 5">'+d+'</div><button class="swap" data-swap="'+c.id+'">'+(c.kind==="word"?"→ Grammar":"→ Words")+'</button><button class="x" data-del="'+c.id+'" aria-label="Delete '+esc(c.de)+'">×</button></div>';
     }).join("")+'<div class="danger"><button id="wipe">'+(confirmDel?"Yes, delete all cards":"Delete all cards")+'</button></div>';
-    s.querySelectorAll("[data-lf]").forEach(function(b){b.onclick=function(){lf=b.getAttribute("data-lf");renderList()}});
+    s.querySelectorAll("[data-lf]").forEach(function(b){b.onclick=function(){lf=b.getAttribute("data-lf");confirmMove=false;renderList()}});
+    s.querySelectorAll("[data-swap]").forEach(function(b){b.onclick=function(){var id=b.getAttribute("data-swap");cards.forEach(function(c){if(c.id===id)c.kind=c.kind==="word"?"grammar":"word"});save();started=false;renderList()}});
+    var bk=$("bulk");if(bk)bk.onclick=function(){if(!confirmMove){confirmMove=true;renderList();return}var to=lf==="word"?"grammar":"word";shown.forEach(function(c){c.kind=to});confirmMove=false;save();started=false;renderList()};
     s.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){var id=b.getAttribute("data-del");cards=cards.filter(function(c){return c.id!==id});save();started=false;renderList()}});
     $("wipe").onclick=function(){
       if(!confirmDel){confirmDel=true;renderList();return}
@@ -402,7 +408,7 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
       $(t).hidden=(t!==n);
       $("t-"+t).setAttribute("aria-selected",String(t===n));
     });
-    confirmDel=false;
+    confirmDel=false;confirmMove=false;
     if(n==="study")renderStudy();
     if(n==="list")renderList();
   }
