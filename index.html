@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Karteikarten – German flashcards</title>
-<meta name="claude:search" content="German vocabulary flashcard app in the style of Duolingo cards. Paste a word and grammar summary from a chat, then flip cards and mark them Again or Got it; cards move through five spaced-repetition boxes. Saves progress in the browser. Speak mode listens to you say the German answer, checks it with speech recognition and moves on by itself. Also known as a Leitner box deck or Anki-style trainer.">
+<meta name="claude:search" content="German vocabulary flashcard app in the style of Duolingo cards. Paste a word and grammar summary from a chat, then flip cards and mark them Again or Got it; cards move through five spaced-repetition boxes. Saves progress in the browser. You choose to practice words, grammar or both, with no limit on how many cards. Speak mode listens to you say the German answer, checks it with speech recognition and moves on by itself. Also known as a Leitner box deck or Anki-style trainer.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2b6fe0">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -86,6 +86,15 @@ details textarea{min-height:230px;margin-top:10px;font-size:.92rem}
 .verdict.no{color:var(--bad)}
 .note{color:var(--bad);font-weight:700}
 .chip[disabled]{opacity:.5;cursor:not-allowed}
+.left{text-align:left}
+.panel h3{margin:16px 0 8px;font-size:1rem}
+.panel .hint{margin:8px 0}
+.choices{display:grid;gap:10px;margin:12px 0 4px}
+.choice{display:flex;justify-content:space-between;align-items:center;text-align:left;border:2px solid var(--line);border-bottom-width:5px;background:var(--surface);color:var(--ink);font:inherit;font-weight:800;font-size:1.05rem;padding:14px 16px;border-radius:16px;cursor:pointer}
+.choice b{color:var(--muted);font-weight:700;font-size:.92rem}
+.choice[aria-pressed="true"]{border-color:var(--brand);background:var(--soft)}
+.choice[disabled]{opacity:.5;cursor:not-allowed}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
 .micwrap{display:flex;flex-direction:column;align-items:center;gap:10px}
 .micwrap .btn{width:100%;max-width:320px;flex:none}
 .micbtn{width:84px;height:84px;border-radius:50%;border:0;border-bottom:5px solid rgba(0,0,0,.22);background:var(--brand);color:var(--brand-ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
@@ -139,7 +148,7 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
   function save(){try{localStorage.setItem(KEY,JSON.stringify(cards))}catch(e){}}
 
   var filter="all",dir="de-en",queue=[],cur=null,flipped=false,done=0,total=0,confirmDel=false,started=false;
-  var speak=false,phase="idle",heard="",note="",rec=null,tm=null,autoOK=false;
+  var limit=0,lf="all",speak=false,phase="idle",heard="",note="",rec=null,tm=null,autoOK=false;
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   var $=function(id){return document.getElementById(id)};
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -161,41 +170,60 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
     return out;
   }
 
+  function cnt(k){return cards.filter(function(c){return c.kind===k}).length}
   function startSession(){
-    var p=pool().slice().sort(function(a,b){return a.box-b.box||Math.random()-.5});
-    queue=p.slice(0,10);total=queue.length;done=0;started=true;next();
+    var p=pool().slice(),i,j,t;
+    for(i=p.length-1;i>0;i--){j=Math.floor(Math.random()*(i+1));t=p[i];p[i]=p[j];p[j]=t}
+    p.sort(function(a,b){return a.box-b.box});
+    queue=limit?p.slice(0,limit):p;total=queue.length;done=0;started=true;next();
   }
   function next(){stopListen();cur=queue.shift()||null;flipped=false;heard="";note="";renderStudy();if(speak&&cur&&autoOK)startListen()}
 
   function renderStats(){
     var m=cards.filter(function(c){return c.box===5}).length;
-    $("stats").textContent=cards.length?cards.length+" cards · "+m+" mastered":"Your German deck";
+    $("stats").textContent=cards.length?cards.length+" cards ("+cnt("word")+" words, "+cnt("grammar")+" grammar) · "+m+" mastered":"Your German deck";
+  }
+
+  function renderMenu(s){
+    var nw=cnt("word"),ng=cnt("grammar");
+    if(filter==="word"&&!nw)filter=ng?"grammar":"all";
+    if(filter==="grammar"&&!ng)filter=nw?"word":"all";
+    var np=pool().length,n=limit?Math.min(limit,np):np;
+    var noex=cards.filter(function(c){return c.kind==="grammar"&&!c.ex}).length;
+    var opts=[["word","Words",nw],["grammar","Grammar",ng],["all","Both",nw+ng]];
+    s.innerHTML='<div class="panel left"><h2>What do you want to practice?</h2><div class="choices">'+
+      opts.map(function(o){return '<button class="choice" data-f="'+o[0]+'" aria-pressed="'+(filter===o[0])+'"'+(o[2]?'':' disabled')+'><span>'+o[1]+'</span><b>'+o[2]+' card'+(o[2]===1?'':'s')+'</b></button>'}).join("")+
+      '</div><h3>Cards per session</h3><div class="chips">'+
+      [[10,"10"],[25,"25"],[50,"50"],[0,"All"]].map(function(l){return '<button class="chip" data-lim="'+l[0]+'" aria-pressed="'+(limit===l[0])+'">'+l[1]+'</button>'}).join("")+
+      '</div><h3>Options</h3><div class="chips">'+
+      '<button class="chip" data-dir="1" aria-pressed="'+(dir==="en-de")+'">English → German</button>'+
+      '<button class="chip" data-speak="1" aria-pressed="'+speak+'"'+(SR?'':' disabled')+'>'+(SR?'Speak mode':'Speak mode (not supported in this browser)')+'</button></div>'+
+      (speak&&noex&&filter!=="word"?'<p class="hint">Speak mode skips grammar cards that have no example sentence.</p>':'')+
+      '<button class="btn go" id="start" style="width:100%;margin-top:8px"'+(np?'':' disabled')+'>'+(np?'Start · '+n+' card'+(n===1?'':'s'):'No cards to practice')+'</button></div>';
+    bind(s);
+    $("start").onclick=startSession;
   }
 
   function renderStudy(){
     renderStats();
-    var s=$("study"),p=pool();
-    var chips='<div class="chips" role="group" aria-label="Deck">'+
-      [["all","All"],["word","Words"],["grammar","Grammar"]].map(function(f){return '<button class="chip" data-f="'+f[0]+'" aria-pressed="'+(filter===f[0])+'">'+f[1]+'</button>'}).join("")+
-      '<button class="chip" data-dir="1" aria-pressed="'+(dir==="en-de")+'">English → German</button>'+
-      '<button class="chip" data-speak="1" aria-pressed="'+speak+'"'+(SR?'':' disabled')+'>'+(SR?'Speak mode':'Speak mode (not supported in this browser)')+'</button></div>';
+    var s=$("study");
     if(!cards.length){
       s.innerHTML='<div class="panel"><h2>No cards yet</h2><p>Paste a summary from your German chat and your first cards appear here.</p><button class="btn go" id="goadd" style="width:100%">Add cards</button></div>';
       $("goadd").onclick=function(){tab("add")};return;
     }
-    if(!p.length){s.innerHTML=chips+'<div class="panel"><h2>Nothing in this deck</h2><p>Switch the filter above or add more cards.</p></div>';bind(s);return}
-    if(!started){startSession();return}
+    if(!started){renderMenu(s);return}
+    var top='<div class="chips"><button class="chip" data-menu="1">← Change selection</button></div>';
     if(!cur){
-      s.innerHTML=chips+'<div class="panel"><h2>Session finished</h2><p>You went through '+total+' card'+(total===1?"":"s")+'. Cards you missed come back first next time.</p><button class="btn go" id="again" style="width:100%">Practice again</button></div>';
+      s.innerHTML=top+'<div class="panel"><h2>Session finished</h2><p>You went through '+total+' card'+(total===1?"":"s")+'. Cards you missed come back first next time.</p><button class="btn go" id="again" style="width:100%">Practice again</button></div>';
       bind(s);$("again").onclick=startSession;return;
     }
-    if(speak){renderSpeak(s,chips);return}
+    if(speak){renderSpeak(s,top);return}
     var rev=(dir==="en-de"&&cur.kind==="word");
     var front=rev?cur.en:cur.de;
     var back=rev?cur.de:cur.en;
     var kindLabel=cur.kind==="grammar"?"Grammar":"Word";
     var pct=total?Math.round(done/total*100):0;
-    s.innerHTML=chips+
+    s.innerHTML=top+
       '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
       '<div class="meta"><span>'+done+' of '+total+'</span><span>Box '+cur.box+' of 5</span></div>'+
       '<div class="scene"><div class="card'+(flipped?" flip":"")+'" id="card" role="button" tabindex="0" aria-label="Flip card">'+
@@ -220,9 +248,11 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
     save();next();
   }
   function bind(s){
-    s.querySelectorAll("[data-f]").forEach(function(b){b.onclick=function(){filter=b.getAttribute("data-f");started=false;renderStudy()}});
+    s.querySelectorAll("[data-f]").forEach(function(b){b.onclick=function(){filter=b.getAttribute("data-f");renderStudy()}});
+    s.querySelectorAll("[data-lim]").forEach(function(b){b.onclick=function(){limit=+b.getAttribute("data-lim");renderStudy()}});
     var d=s.querySelector("[data-dir]");if(d)d.onclick=function(){dir=dir==="de-en"?"en-de":"de-en";renderStudy()};
-    var sp=s.querySelector("[data-speak]");if(sp)sp.onclick=function(){speak=!speak;stopListen();started=false;renderStudy()};
+    var sp=s.querySelector("[data-speak]");if(sp)sp.onclick=function(){speak=!speak;stopListen();renderStudy()};
+    var mn=s.querySelector("[data-menu]");if(mn)mn.onclick=function(){stopListen();started=false;cur=null;queue=[];renderStudy()};
   }
 
   function answers(c){
@@ -338,10 +368,13 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
     renderStats();
     var s=$("list");
     if(!cards.length){s.innerHTML='<div class="panel"><h2>Your deck is empty</h2><p>Cards you add will be listed here.</p></div>';return}
-    s.innerHTML=cards.slice().reverse().map(function(c){
+    var shown=cards.filter(function(c){return lf==="all"||c.kind===lf});
+    var lchips='<div class="chips">'+[["all","All"],["word","Words"],["grammar","Grammar"]].map(function(f){return '<button class="chip" data-lf="'+f[0]+'" aria-pressed="'+(lf===f[0])+'">'+f[1]+'</button>'}).join("")+'</div>';
+    s.innerHTML=lchips+(shown.length?"":'<div class="panel"><p>Nothing here yet.</p></div>')+shown.slice().reverse().map(function(c){
       var d="";for(var i=1;i<=5;i++)d+='<i class="'+(i<=c.box?"on":"")+'"></i>';
       return '<div class="row"><div class="t"><b>'+esc(c.de)+'</b><span>'+esc(c.en)+(c.kind==="grammar"?" · grammar":"")+'</span></div><div class="dots" title="Box '+c.box+' of 5">'+d+'</div><button class="x" data-del="'+c.id+'" aria-label="Delete '+esc(c.de)+'">×</button></div>';
     }).join("")+'<div class="danger"><button id="wipe">'+(confirmDel?"Yes, delete all cards":"Delete all cards")+'</button></div>';
+    s.querySelectorAll("[data-lf]").forEach(function(b){b.onclick=function(){lf=b.getAttribute("data-lf");renderList()}});
     s.querySelectorAll("[data-del]").forEach(function(b){b.onclick=function(){var id=b.getAttribute("data-del");cards=cards.filter(function(c){return c.id!==id});save();started=false;renderList()}});
     $("wipe").onclick=function(){
       if(!confirmDel){confirmDel=true;renderList();return}
