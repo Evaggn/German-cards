@@ -87,6 +87,7 @@ details textarea{min-height:230px;margin-top:10px;font-size:.92rem}
 .note{color:var(--bad);font-weight:700}
 .chip[disabled]{opacity:.5;cursor:not-allowed}
 .left{text-align:left}
+.gtopic{font-weight:800;font-size:1.15rem}
 .swap{border:2px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.8rem;font-weight:700;border-radius:10px;padding:4px 8px;cursor:pointer;white-space:nowrap}
 .panel h3{margin:16px 0 8px;font-size:1rem}
 .panel .hint{margin:8px 0}
@@ -121,7 +122,7 @@ details textarea{min-height:230px;margin-top:10px;font-size:.92rem}
   <section id="study"></section>
 
   <section id="add" hidden>
-    <textarea id="paste" aria-label="Summary from Gemini" placeholder="Paste the summary here, for example:&#10;WORDS&#10;die Gemeinde | the municipality | Die Gemeinde baut eine Schule.&#10;GRAMMAR&#10;Dativ after mit | mit always takes the dative | Ich fahre mit dem Zug."></textarea>
+    <textarea id="paste" aria-label="Summary from Gemini" placeholder="Paste the summary here, for example:&#10;WORDS&#10;die Gemeinde | the municipality | Die Gemeinde baut eine Schule.&#10;GRAMMAR&#10;Dativ after mit | mit always takes the dative | Ich fahre mit dem Zug. | I travel by train."></textarea>
     <div class="msg" id="addmsg" role="status"></div>
     <button class="btn go" id="addbtn" style="width:100%">Add to deck</button>
     <details>
@@ -132,7 +133,7 @@ WORDS
 German word (nouns with der/die/das and plural) | English meaning | short German example sentence
 
 GRAMMAR
-Concept name | one-line rule in English | example sentence with my mistake corrected
+Concept name | one-line explanation in English | example sentence in German with my mistake corrected | the same example sentence in English
 
 Only include words I asked about or didn’t understand, and grammar mistakes I actually made. One item per line.</textarea>
     </details>
@@ -169,7 +170,7 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
       var p=l.split("|").map(function(s){return s.trim()});
       if(p.length<2||!p[0]||!p[1])return;
       if(/^(german|deutsch|word|wort|concept|grammar)( word| concept| name)?$/i.test(p[0])&&/^(english|meaning|rule|explanation|translation)/i.test(p[1]))return;
-      out.push({kind:kind,de:p[0],en:p[1],ex:p[2]||""});
+      out.push({kind:kind,de:p[0],en:p[1],ex:p[2]||"",exEn:kind==="grammar"?(p[3]||""):""});
     });
     return out;
   }
@@ -225,14 +226,21 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
     var rev=(dir==="en-de"&&cur.kind==="word");
     var front=rev?cur.en:cur.de;
     var back=rev?cur.de:cur.en;
-    var kindLabel=cur.kind==="grammar"?"Grammar":"Word";
+    var fr,bk;
+    if(cur.kind==="grammar"){
+      fr='<div class="kind">Grammar</div><div class="gtopic">'+esc(cur.de)+'</div><div class="ex">'+esc(cur.en)+'</div>'+(cur.exEn?'<div class="big sm">'+esc(cur.exEn)+'</div>':'')+'<div class="hint">Tap to see the German sentence</div>';
+      bk='<div class="kind">Grammar · in German</div>'+(cur.ex?'<div class="big sm">'+esc(cur.ex)+'</div><div class="ex">'+esc(cur.de)+'</div>':'<div class="big sm">'+esc(cur.en)+'</div>');
+    }else{
+      fr='<div class="kind">Word</div><div class="big">'+esc(front)+'</div><div class="hint">Tap to see the answer</div>';
+      bk='<div class="kind">Word</div><div class="big">'+esc(back)+'</div>'+(cur.ex?'<div class="ex">'+esc(cur.ex)+'</div>':'');
+    }
     var pct=total?Math.round(done/total*100):0;
     s.innerHTML=top+
       '<div class="bar"><i style="width:'+pct+'%"></i></div>'+
       '<div class="meta"><span>'+done+' of '+total+'</span><span>Box '+cur.box+' of 5</span></div>'+
       '<div class="scene"><div class="card'+(flipped?" flip":"")+'" id="card" role="button" tabindex="0" aria-label="Flip card">'+
-        '<div class="face front"><div class="kind">'+kindLabel+'</div><div class="big">'+esc(front)+'</div><div class="hint">Tap to see the answer</div></div>'+
-        '<div class="face back"><div class="kind">'+kindLabel+'</div><div class="big">'+esc(back)+'</div>'+(cur.ex?'<div class="ex">'+esc(cur.ex)+'</div>':'')+'</div>'+
+        '<div class="face front">'+fr+'</div>'+
+        '<div class="face back">'+bk+'</div>'+
       '</div></div>'+
       (flipped?'<div class="actions"><button class="btn no" id="no">Again</button><button class="btn ok" id="ok">Got it</button></div>':'<div class="actions"><button class="btn go" id="show">Show answer</button></div>');
     bind(s);
@@ -348,14 +356,14 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
   function paintSpeak(){
     var c=cur;if(!c||!$("spkcard"))return;
     var g=c.kind==="grammar";
-    var face=g?'<div class="kind">Grammar · read aloud</div><div class="ex">'+esc(c.de+": "+c.en)+'</div><div class="big sm">'+esc(c.ex)+'</div>'
+    var face=g?(c.exEn?'<div class="kind">Grammar · say the sentence in German</div><div class="ex">'+esc(c.de+": "+c.en)+'</div><div class="big sm">'+esc(c.exEn)+'</div>':'<div class="kind">Grammar · read aloud</div><div class="ex">'+esc(c.de+": "+c.en)+'</div><div class="big sm">'+esc(c.ex)+'</div>')
       :'<div class="kind">Word · say it in German</div><div class="big">'+esc(c.en)+'</div>';
     $("spkcard").innerHTML='<div class="face'+(phase==="right"?" good":phase==="wrong"?" bad":"")+'">'+face+'</div>';
     $("spkcard").onclick=function(){if(phase==="idle")startListen()};
     var st;
     if(phase==="listening")st='<div class="listen">Listening…</div><div class="heard" id="heard">'+esc(heard)+'</div>';
     else if(phase==="right")st='<div class="verdict ok">Richtig!</div><div class="heard">'+esc(heard)+'</div>';
-    else if(phase==="wrong")st='<div class="verdict no">Not quite</div>'+(heard?'<div class="heard">You said: '+esc(heard)+'</div>':'')+(g?'':'<div class="heard">Correct: <b>'+esc(c.de)+'</b></div>');
+    else if(phase==="wrong")st='<div class="verdict no">Not quite</div>'+(heard?'<div class="heard">You said: '+esc(heard)+'</div>':'')+(g&&!c.exEn?'':'<div class="heard">Correct: <b>'+esc(g?c.ex:c.de)+'</b></div>');
     else st=note?'<div class="note">'+esc(note)+'</div>':'<div class="heard">Press the microphone and say it in German.</div>';
     $("status").innerHTML=st;
     var a="";
@@ -389,17 +397,17 @@ Only include words I asked about or didn’t understand, and grammar mistakes I 
   }
 
   $("addbtn").onclick=function(){
-    var items=parse($("paste").value),added=0,skipped=0;
+    var items=parse($("paste").value),added=0,skipped=0,updated=0;
     items.forEach(function(it){
-      var dup=cards.some(function(c){return c.kind===it.kind&&c.de.toLowerCase()===it.de.toLowerCase()});
-      if(dup){skipped++;return}
-      cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind:it.kind,de:it.de,en:it.en,ex:it.ex,box:1});
+      var dup=cards.filter(function(c){return c.kind===it.kind&&c.de.toLowerCase()===it.de.toLowerCase()})[0];
+      if(dup){if(it.exEn&&!dup.exEn){dup.exEn=it.exEn;if(it.ex)dup.ex=it.ex;if(it.en)dup.en=it.en;updated++}else skipped++;return}
+      cards.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),kind:it.kind,de:it.de,en:it.en,ex:it.ex,exEn:it.exEn||"",box:1});
       added++;
     });
     save();
     var m=$("addmsg");
     if(!items.length){m.style.color="var(--bad)";m.textContent="No cards found. Use one item per line, with parts separated by |."}
-    else{m.style.color="var(--good)";m.textContent="Added "+added+" new card"+(added===1?"":"s")+(skipped?", skipped "+skipped+" already in your deck":"")+"."; $("paste").value="";started=false}
+    else{m.style.color="var(--good)";m.textContent="Added "+added+" new card"+(added===1?"":"s")+(updated?", updated "+updated+" with an English sentence":"")+(skipped?", skipped "+skipped+" already in your deck":"")+"."; $("paste").value="";started=false}
     renderStats();
   };
 
